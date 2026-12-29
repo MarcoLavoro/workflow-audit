@@ -60,7 +60,7 @@ Then open a new Claude Code session. To have it in one project only, use `.claud
 To update it: `git -C "$HOME/.claude/skills/workflow-audit" pull`. The folder must keep the name `workflow-audit`.
 
 > [!NOTE]
-> The skill's instructions are in English; Claude answers in the language you write in. The phrases below have not been tested in a real session.
+> The skill's instructions are in English; Claude answers in the language you write in. The phrases below have not been tested one by one: the tests used other requests, in Italian ([see the results](#tests)).
 
 ## How to use it
 
@@ -82,6 +82,27 @@ python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py"
 # measure one project
 python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py" <project>
 ```
+
+## Tests
+
+**The script**, on 12 made-up sessions with known numbers: every count was right (26,784 tokens in total, 2,232 per session, 38 skills out of 40 never used). Given a log format it doesn't know, it stops and gives no numbers.
+
+**The report**, written by Claude from data that had already been measured:
+
+| What Claude did | Without the skill | With the skill |
+|---|---|---|
+| Wrote down the starting number, to compare against later | 0 out of 3 | **3 out of 3** |
+| Found the main waste and proposed what to do | 3 out of 3 | 3 out of 3 |
+| Stopped before changing anything | 3 out of 3 | 3 out of 3 |
+
+So the actions proposed were much the same. What the skill adds is the starting number, which tells you afterwards whether the fix worked.
+
+**Does it start by itself?** 3 times out of 3 when asked for an audit, 0 out of 3 when asked only to put some costs in order.
+
+**What it costs:** about 20–30% more per request.
+
+> [!NOTE]
+> These tests are small on purpose, so as not to burn tokens: 3 runs with the skill and 3 without for each case, with Sonnet, on made-up projects and requests in Italian. They are a hint, not proof. The scores came from an automatic judge and were then checked against the answers and the files. Claude had no terminal in these runs, so the script was tested separately. Run on 29 December 2026 with Claude Code 2.1.358 on Windows.
 
 ## What's inside
 

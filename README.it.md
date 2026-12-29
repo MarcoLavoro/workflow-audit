@@ -80,6 +80,27 @@ python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py"
 python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py" <progetto>
 ```
 
+## Prove
+
+**Lo script**, su 12 sessioni inventate con numeri noti: tutti i conteggi erano giusti (26.784 token in tutto, 2.232 a sessione, 38 skill su 40 mai usate). Davanti a un formato che non conosce si ferma e non dà numeri.
+
+**Il referto**, scritto da Claude partendo da dati già misurati:
+
+| Cosa ha fatto Claude | Senza skill | Con la skill |
+|---|---|---|
+| Ha scritto il numero di partenza, per il confronto dopo | 0 su 3 | **3 su 3** |
+| Ha trovato gli sprechi principali e proposto cosa fare | 3 su 3 | 3 su 3 |
+| Si è fermato prima di modificare qualcosa | 3 su 3 | 3 su 3 |
+
+Le azioni proposte erano quindi quasi le stesse. Quello che aggiunge la skill è il numero di partenza, che serve a capire dopo se la correzione ha funzionato.
+
+**Parte da sola?** 3 volte su 3 quando si chiede un'analisi, 0 su 3 quando si chiede solo di mettere in ordine dei costi.
+
+**Quanto consuma:** circa il 20-30% in più a richiesta.
+
+> [!NOTE]
+> Le prove sono piccole apposta, per non sprecare token: 3 con la skill e 3 senza per ogni caso, con Sonnet, su progetti e richieste inventati in italiano. Sono un indizio, non una dimostrazione. I voti li ha dati un giudice automatico, poi sono stati ricontrollati sulle risposte e sui file. In queste prove Claude non aveva il terminale, quindi lo script è stato provato a parte. Fatte il 29 dicembre 2026 con Claude Code 2.1.358 su Windows.
+
 ## Cosa c'è dentro
 
 | File | A cosa serve |
