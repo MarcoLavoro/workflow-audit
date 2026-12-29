@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
-"""Audit del flusso di lavoro dai transcript di Claude Code, in formato Markdown.
+"""Workflow audit from Claude Code transcripts, in Markdown.
 
-Misura DOVE se ne vanno contesto e round-trip su un progetto e scrive un referto .md
-con i soli numeri: l'interpretazione la aggiunge la skill leggendo `references/rubric.md`.
+Measures WHERE context and round-trips go on a project and writes an .md report with
+numbers only: the interpretation is added by the skill, reading `references/rubric.md`.
 
-Parte dalla voce che lavorando non si vede: il contesto iniettato dagli attachment
-(elenco skill, tool differiti, agent, istruzioni MCP, reminder).
+It starts from the item nobody sees while working: the context injected by attachments
+(skill listing, deferred tools, agents, MCP instructions, reminders).
 
-I transcript si cercano in `<config>/projects/`, dove <config> e' la variabile
-d'ambiente CLAUDE_CONFIG_DIR se impostata, altrimenti `~/.claude`.
+Transcripts are looked up in `<config>/projects/`, where <config> is the CLAUDE_CONFIG_DIR
+environment variable if set, otherwise `~/.claude`.
 
-Uso:
-    python workflow_audit.py                         # elenca gli slug disponibili
-    python workflow_audit.py <slug-o-cartella> [--project DIR] [--out FILE] [--top 15]
+Usage:
+    python workflow_audit.py                         # list the available slugs
+    python workflow_audit.py <slug-or-folder> [--project DIR] [--out FILE] [--top 15]
 
-Senza --out il referto va su stdout. Con --out va su file: un nome relativo finisce in
-`<config>/workflow-audit/`, fuori dal progetto misurato (vedi --in-project).
+Without --out the report goes to stdout. With --out it goes to a file: a relative name ends
+up in `<config>/workflow-audit/`, outside the measured project (see --in-project).
 
-Uscita: 0 referto prodotto · 1 nessun record da misurare · 2 argomenti sbagliati ·
-3 formato dei transcript non riconosciuto (nessun numero prodotto).
+Exit: 0 report produced · 1 no records to measure · 2 wrong arguments ·
+3 transcript format not recognized (no numbers produced).
 
-Il formato dei transcript e' interno a Claude Code e puo' cambiare a ogni versione:
-questo script e' stato provato sulla 2.1.358. Solo libreria standard.
+The transcript format is internal to Claude Code and can change with every version:
+this script was tested on 2.1.358. Standard library only.
 """
 
 import argparse
@@ -32,49 +32,49 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-# Cambia quando cambia il significato di una voce: due referti con numero diverso
-# non si confrontano riga per riga.
+# Changes when the meaning of an item changes: two reports with different numbers
+# cannot be compared line by line.
 REPORT_FORMAT = 2
-TESTED_VERSION = "2.1.358"  # versione di Claude Code su cui la forma dei record e' stata controllata
+TESTED_VERSION = "2.1.358"  # Claude Code version the record shape was checked on
 KNOWN_TYPES = ("user", "assistant", "attachment", "system")
 
-# Un risultato piu' corto di questo e' trattato come "a vuoto": la chiamata e' costata
-# un round-trip e non ha portato informazione.
-# MODIFICABILE: cambiarla rende il referto non confrontabile con quelli precedenti.
+# A result shorter than this counts as "empty": the call cost a round-trip and brought
+# back no information.
+# EDITABLE: changing it makes the report not comparable with earlier ones.
 EMPTY_RESULT_MAX_CHARS = 80
 
-# "A vuoto" ha senso solo per i tool che si chiamano per ottenere informazione: un Edit
-# o un Write riusciti rispondono con una riga corta, e non sono un giro perso.
+# "Empty" only makes sense for tools called to get information: a successful Edit or
+# Write answers with one short line, and that is not a wasted trip.
 EMPTY_TOOLS = ("Grep", "Glob", "Read", "Bash")
 
-# Tool che falliscono con "has not been read yet" quando il file non e' stato letto prima.
+# Tools that fail with "has not been read yet" when the file was not read first.
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
-# Peso in contesto: stima in caratteri / 4. Dice quanto occupa cio' che viene iniettato,
-# non quanto e' stato speso. Il consumo vero e' nella sezione 8, letto da `message.usage`.
+# Weight in context: estimated as characters / 4. It tells how much room the injected text
+# takes, not how much was spent. Real usage is in section 8, read from `message.usage`.
 CHARS_PER_TOKEN = 4
 
-# Inizio del record isMeta che contiene il corpo di una skill caricata in contesto.
+# Start of the isMeta record that holds the body of a skill loaded into context.
 SKILL_BODY_PREFIX = "Base directory for this skill:"
 
-# Inizio dei messaggi utente che non sono stati scritti da una persona.
+# Start of the user messages that were not written by a person.
 COMMAND_PREFIXES = ("<command-name>", "<command-message>", "<local-command")
 SYNTHETIC_PREFIXES = ("<task-notification",)
 
 USAGE_FIELDS = (
     ("input_tokens", "Input"),
-    ("cache_creation_input_tokens", "Scrittura cache"),
-    ("cache_read_input_tokens", "Lettura cache"),
+    ("cache_creation_input_tokens", "Cache write"),
+    ("cache_read_input_tokens", "Cache read"),
     ("output_tokens", "Output"),
 )
 
 DEFAULT_TOP = 15
 
 
-# --------------------------------------------------------------------------- percorsi
+# --------------------------------------------------------------------------- paths
 
 def config_dir() -> Path:
-    """Cartella di configurazione: rispetta CLAUDE_CONFIG_DIR (profili diversi da ~/.claude)."""
+    """Configuration folder: honors CLAUDE_CONFIG_DIR (profiles other than ~/.claude)."""
     config = os.environ.get("CLAUDE_CONFIG_DIR")
     return Path(config) if config else Path.home() / ".claude"
 
@@ -84,9 +84,9 @@ def projects_dir() -> Path:
 
 
 def slug_of(path: Path) -> str:
-    """Nome della cartella dei transcript: ogni carattere non alfanumerico diventa `-`.
+    """Name of the transcript folder: every non-alphanumeric character becomes `-`.
 
-    Oltre i 200 caratteri Claude Code tronca e aggiunge un hash: quel caso non e' riprodotto.
+    Beyond 200 characters Claude Code truncates and adds a hash: that case is not reproduced.
     """
     return re.sub(r"[^A-Za-z0-9]", "-", str(path))
 
@@ -104,7 +104,7 @@ def orphaned_files(folder: Path):
 
 
 def subagent_files(folder: Path):
-    """`<slug>/<sessionId>/subagents/agent-*.jsonl`, anche annidati."""
+    """`<slug>/<sessionId>/subagents/agent-*.jsonl`, nested ones too."""
     found = folder.glob("*/subagents/**/agent-*.jsonl")
     return sorted(p for p in found if not is_orphaned(p))
 
@@ -116,11 +116,11 @@ def git_root(start: Path):
     return None
 
 
-# --------------------------------------------------------------------------- lettura
+# --------------------------------------------------------------------------- reading
 
 def iter_records(files, problems):
-    """Ogni riga di ogni file. Le righe malformate e i file illeggibili si saltano, ma si
-    contano in `problems`: il referto li dichiara invece di tacerli."""
+    """Every line of every file. Malformed lines and unreadable files are skipped, but
+    counted in `problems`: the report declares them instead of hiding them."""
     for path in files:
         try:
             handle = path.open(encoding="utf-8", errors="replace")
@@ -144,7 +144,7 @@ def iter_records(files, problems):
 
 
 def text_of(value):
-    """Il campo content a volte e' stringa, a volte lista di blocchi, a volte assente."""
+    """The content field is sometimes a string, sometimes a list of blocks, sometimes absent."""
     if isinstance(value, str):
         return value
     if isinstance(value, list):
@@ -155,7 +155,7 @@ def text_of(value):
 
 
 def size_of(value):
-    """Peso in char di un contenuto di forma ignota: i dict si pesano serializzati."""
+    """Weight in chars of content of unknown shape: dicts are weighed serialized."""
     text = text_of(value)
     if text:
         return len(text)
@@ -163,13 +163,13 @@ def size_of(value):
 
 
 def short_path(path):
-    """Cartella/nome: il solo nome non distingue i tanti SKILL.md fra loro."""
+    """Folder/name: the name alone does not tell the many SKILL.md files apart."""
     parts = [p for p in re.split(r"[\\/]+", str(path)) if p]
     return "/".join(parts[-2:]) if len(parts) > 1 else str(path)
 
 
 def chars_of(path: Path) -> int:
-    """Caratteri, non byte: un file con accenti pesa meno di quanto dice la sua dimensione."""
+    """Characters, not bytes: a file with accents weighs less than its size says."""
     try:
         return len(path.read_text(encoding="utf-8", errors="replace"))
     except OSError:
@@ -177,7 +177,7 @@ def chars_of(path: Path) -> int:
 
 
 def skill_name_from_body(record, text):
-    """Nome della skill caricata: dal campo `invokedSkill`, altrimenti dalla prima riga."""
+    """Name of the loaded skill: from the `invokedSkill` field, otherwise from the first line."""
     invoked = record.get("invokedSkill")
     if isinstance(invoked, dict) and invoked.get("name"):
         return str(invoked["name"])
@@ -187,7 +187,7 @@ def skill_name_from_body(record, text):
 
 
 def classify_user_text(record, text):
-    """'human' se il messaggio l'ha scritto una persona, altrimenti il motivo."""
+    """'human' if a person wrote the message, otherwise the reason why not."""
     if record.get("isCompactSummary"):
         return "compact"
     stripped = text.lstrip()
@@ -201,8 +201,8 @@ def classify_user_text(record, text):
 
 
 def analyze(files, seen_uuids):
-    """Conta su un gruppo di file. `seen_uuids` evita di contare due volte lo stesso record
-    quando una sessione ripresa o biforcata ne ricopia la storia in un altro file."""
+    """Count over a group of files. `seen_uuids` avoids counting the same record twice when
+    a resumed or forked session copies its history into another file."""
     stats = {
         "files": len(files),
         "records": 0,
@@ -228,7 +228,7 @@ def analyze(files, seen_uuids):
         "durations": [],
         "usage": Counter(),
         "requests": 0,
-        # --- Spie sul formato: servono a format_check, non al referto dei numeri.
+        # --- Format indicators: used by format_check, not by the report of the numbers.
         "problems": Counter(),
         "types": Counter(),
         "versions": Counter(),
@@ -259,7 +259,7 @@ def analyze(files, seen_uuids):
         if record.get("version"):
             stats["versions"][str(record["version"])] += 1
 
-        # --- Contesto iniettato: nessuno lo chiede, arriva da solo.
+        # --- Injected context: nobody asks for it, it arrives by itself.
         if rtype == "attachment":
             attachment = record.get("attachment")
             if isinstance(attachment, dict):
@@ -285,7 +285,7 @@ def analyze(files, seen_uuids):
                 stats["compactions"] += 1
             continue
 
-        # I record `api-request-*` ricopiano i messaggi gia' contati: solo user e assistant.
+        # `api-request-*` records copy messages already counted: user and assistant only.
         if rtype not in ("user", "assistant"):
             continue
         message = record.get("message")
@@ -298,7 +298,7 @@ def analyze(files, seen_uuids):
 
         if rtype == "user":
             if record.get("isMeta"):
-                # --- Corpo di una skill caricata in contesto.
+                # --- Body of a skill loaded into context.
                 texts = [content] if isinstance(content, str) else [
                     b.get("text", "") for b in blocks if isinstance(b, dict)
                 ]
@@ -320,7 +320,7 @@ def analyze(files, seen_uuids):
             stats["assistant_records"] += 1
             if isinstance(content, list):
                 stats["assistant_with_blocks"] += 1
-            # --- Consumo vero: un messaggio e' spezzato in piu' record con lo stesso id.
+            # --- Real usage: one message is split into several records with the same id.
             usage = message.get("usage")
             if isinstance(usage, dict):
                 key = message.get("id") or uuid or id(record)
@@ -380,8 +380,8 @@ def analyze(files, seen_uuids):
 
 
 def resolve_skill_names(counter, listed):
-    """Porta i nomi alla forma dell'elenco (`plugin:skill`): il corpo caricato e il tool
-    `Skill` a volte dicono solo `skill`, e senza questo la stessa skill starebbe su due righe."""
+    """Bring names to the form used in the listing (`plugin:skill`): the loaded body and the
+    `Skill` tool sometimes say just `skill`, and the same skill would end up on two rows."""
     by_leaf = defaultdict(set)
     for full in listed:
         by_leaf[full.rpartition(":")[2]].add(full)
@@ -396,10 +396,10 @@ def resolve_skill_names(counter, listed):
     return resolved
 
 
-# --------------------------------------------------------------------------- file su disco
+# --------------------------------------------------------------------------- files on disk
 
 def has_paths_filter(path: Path) -> bool:
-    """Una regola con `paths:` nel frontmatter si carica solo sui file che corrispondono."""
+    """A rule with `paths:` in the frontmatter loads only on matching files."""
     try:
         head = path.read_text(encoding="utf-8", errors="replace")[:2000]
     except OSError:
@@ -409,14 +409,14 @@ def has_paths_filter(path: Path) -> bool:
 
 
 def hot_path(project: Path):
-    """File letti a ogni sessione. Ritorna (etichetta, char, moltiplicato, nota)."""
+    """Files read every session. Returns (label, chars, multiplied, note)."""
     rows = []
 
     def add(label, path, multiplied, note):
         if path.is_file():
             rows.append((label, chars_of(path), multiplied, note))
 
-    always = "in contesto a ogni sessione"
+    always = "in context every session"
     add("CLAUDE.md", project / "CLAUDE.md", True, always)
     add(".claude/CLAUDE.md", project / ".claude" / "CLAUDE.md", True, always)
     add("CLAUDE.local.md", project / "CLAUDE.local.md", True, always)
@@ -425,31 +425,31 @@ def hot_path(project: Path):
         for rule in sorted(rules.rglob("*.md")):
             label = ".claude/rules/" + rule.relative_to(rules).as_posix()
             if has_paths_filter(rule):
-                add(label, rule, False, "ha `paths:`: si carica solo sui file che corrispondono")
+                add(label, rule, False, "has `paths:`: loads only on matching files")
             else:
                 add(label, rule, True, always)
-    add("<config>/CLAUDE.md", config_dir() / "CLAUDE.md", True, "CLAUDE.md dell'utente: in contesto in ogni progetto")
+    add("<config>/CLAUDE.md", config_dir() / "CLAUDE.md", True, "the user's CLAUDE.md: in context in every project")
     has_claude_md = any(
         (project / rel).is_file() for rel in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")
     )
     if has_claude_md:
-        add("AGENTS.md", project / "AGENTS.md", False, "non letto da solo: c'è un CLAUDE.md")
+        add("AGENTS.md", project / "AGENTS.md", False, "not read by itself: there is a CLAUDE.md")
     else:
-        add("AGENTS.md", project / "AGENTS.md", True, "letto al posto del CLAUDE.md che manca")
+        add("AGENTS.md", project / "AGENTS.md", True, "read in place of the missing CLAUDE.md")
     for base in ("pmap", ".claude/pmap"):
-        by_rule = "letto a ogni sessione per regola della mappa"
+        by_rule = "read every session by rule of the map"
         add(f"{base}/INDEX.md", project / base / "INDEX.md", True, by_rule)
         add(f"{base}/STATUS.md", project / base / "STATUS.md", True, by_rule)
         add(f"{base}/CHANGELOG.md", project / base / "CHANGELOG.md", False,
-            "append-only: si cerca, non si legge intero")
+            "append-only: searched, not read in full")
     for rel in (".claude/settings.json", ".claude/settings.local.json"):
-        add(rel, project / rel, False, "configurazione: non entra in contesto")
+        add(rel, project / rel, False, "configuration: does not enter context")
     return rows
 
 
 def memory_setting(project):
-    """`autoMemoryDirectory` dalle impostazioni utente e locali. Quello scritto nel
-    `.claude/settings.json` del repository non viene onorato da Claude Code, quindi si salta."""
+    """`autoMemoryDirectory` from user and local settings. The one written in the repository's
+    `.claude/settings.json` is not honored by Claude Code, so it is skipped."""
     candidates = []
     if project:
         candidates.append(project / ".claude" / "settings.local.json")
@@ -466,29 +466,29 @@ def memory_setting(project):
 
 
 def find_memory(folder: Path, project):
-    """Cartella della memoria e da dove la si e' dedotta, oppure (None, motivo).
+    """Memory folder and where it was deduced from, or (None, reason).
 
-    La memoria e' per repository git, i transcript per cartella di lavoro: lavorando da una
-    sottocartella i due slug non coincidono, e senza --project non c'e' modo di risalire.
+    Memory is per git repository, transcripts per working folder: when working from a
+    subfolder the two slugs differ, and without --project there is no way to trace it back.
     """
     configured, source = memory_setting(project)
     if configured is not None:
         if configured.is_dir():
             return configured, f"`autoMemoryDirectory` in `{source.name}`"
-        return None, f"`autoMemoryDirectory` punta a una cartella che non esiste (`{source.name}`)"
+        return None, f"`autoMemoryDirectory` points to a folder that does not exist (`{source.name}`)"
     beside = folder / "memory"
     if beside.is_dir():
-        return beside, "accanto ai transcript"
+        return beside, "next to the transcripts"
     if project:
         root = git_root(project.resolve())
         if root is not None:
             candidate = projects_dir() / slug_of(root) / "memory"
             if candidate.is_dir():
-                return candidate, f"radice del repository git (`{slug_of(root)}`)"
-        return None, "nessuna cartella `memory` né accanto ai transcript né per la radice git del progetto"
+                return candidate, f"root of the git repository (`{slug_of(root)}`)"
+        return None, "no `memory` folder, neither next to the transcripts nor for the project's git root"
     return None, (
-        "nessuna cartella `memory` accanto ai transcript. La memoria è per repository git: "
-        "se questi transcript vengono da una sottocartella, ripeti con `--project <cartella>`"
+        "no `memory` folder next to the transcripts. Memory is per git repository: "
+        "if these transcripts come from a subfolder, run again with `--project <folder>`"
     )
 
 
@@ -508,14 +508,14 @@ def memory_weight(base: Path):
     }
 
 
-# --------------------------------------------------------------------------- referto
+# --------------------------------------------------------------------------- report
 
 def tokens(chars):
     return chars // CHARS_PER_TOKEN
 
 
 def tool_table(add, stats, top):
-    add("| Tool | Chiamate | A vuoto | % a vuoto |")
+    add("| Tool | Calls | Empty | % empty |")
     add("|---|---:|---:|---:|")
     for name, count in stats["tools"].most_common(top):
         if name in EMPTY_TOOLS:
@@ -536,8 +536,8 @@ def version_key(text):
 
 
 def format_check(main, sub):
-    """Il formato dei transcript e' interno a Claude Code e puo' cambiare. Qui si decide se i
-    numeri sono affidabili: `fatal` = non produrre il referto, `warnings` = dichiararlo in testa."""
+    """The transcript format is internal to Claude Code and can change. This decides whether the
+    numbers are reliable: `fatal` = no report, `warnings` = declared at the top."""
     fatal, warnings = [], []
     records = main["records"] + sub["records"]
     types = main["types"] + sub["types"]
@@ -553,58 +553,58 @@ def format_check(main, sub):
     if records and known == 0:
         seen = ", ".join(f"`{name}`" for name, _ in types.most_common(5))
         fatal.append(
-            f"{records:,} record letti, ma nessuno dei tipi attesi "
-            f"({', '.join(KNOWN_TYPES)}). Tipi trovati: {seen}."
+            f"{records:,} records read, but none of the expected types "
+            f"({', '.join(KNOWN_TYPES)}). Types found: {seen}."
         )
     elif assistants == 0:
         fatal.append(
-            f"{records:,} record letti, ma nessuna risposta del modello (record `assistant`): "
-            "non c'è una sessione da misurare, oppure i record hanno cambiato nome."
+            f"{records:,} records read, but no model response (`assistant` record): "
+            "there is no session to measure, or the records were renamed."
         )
     elif with_blocks == 0:
         fatal.append(
-            f"{assistants:,} record `assistant`, ma in nessuno `message.content` è una lista di "
-            "blocchi: tool, letture e skill non si possono contare."
+            f"{assistants:,} `assistant` records, but in none of them is `message.content` a list of "
+            "blocks: tools, reads and skills cannot be counted."
         )
 
     if problems["malformed_lines"]:
         warnings.append(
-            f"Righe non leggibili come JSON, saltate: {problems['malformed_lines']:,} "
-            "(una per file è normale se la sessione era in scrittura; molte no)."
+            f"Lines not readable as JSON, skipped: {problems['malformed_lines']:,} "
+            "(one per file is normal if the session was being written; many are not)."
         )
     if problems["unreadable_files"]:
-        warnings.append(f"{problems['unreadable_files']:,} file non apribili, saltati.")
+        warnings.append(f"{problems['unreadable_files']:,} files could not be opened, skipped.")
     if assistants and main["requests"] + sub["requests"] == 0:
-        warnings.append("Nessun campo `usage` nei record `assistant`: la sezione 8 non è misurata.")
+        warnings.append("No `usage` field in the `assistant` records: section 8 is not measured.")
     if tools and results == 0:
         warnings.append(
-            f"{tools:,} chiamate a tool ma nessun risultato trovato: «a vuoto» ed errori di "
-            "lettura (sezione 3) non sono misurati."
+            f"{tools:,} tool calls but no results found: \"empty\" calls and read errors "
+            "(section 3) are not measured."
         )
     elif results and matched < results / 2:
         warnings.append(
-            f"Solo {matched:,} risultati su {results:,} si collegano alla loro chiamata: "
-            "«a vuoto» ed errori di lettura (sezione 3) sono sottostimati."
+            f"Only {matched:,} results out of {results:,} link back to their call: "
+            "\"empty\" calls and read errors (section 3) are underestimated."
         )
     if main["sessions"] and not main["attach_count"]:
         warnings.append(
-            "Nessun record `attachment` nelle sessioni: la sezione 1 è vuota perché il dato "
-            "manca, non perché il contesto iniettato sia zero."
+            "No `attachment` records in the sessions: section 1 is empty because the data is "
+            "missing, not because the injected context is zero."
         )
     elif main["attach_count"] and not main["skill_listing_sizes"]:
         warnings.append(
-            "Nessun `skill_listing` tra gli attachment: la sezione 2 non sa quali skill erano "
-            "in elenco (nessuna skill installata, oppure la voce ha cambiato nome)."
+            "No `skill_listing` among the attachments: section 2 does not know which skills were "
+            "listed (no skills installed, or the item was renamed)."
         )
     unknown = records - known
     if records and known and unknown > records / 2:
         seen = ", ".join(f"`{n}`" for n, _ in types.most_common(8) if n not in KNOWN_TYPES)
-        warnings.append(f"{unknown:,} record su {records:,} sono di tipi non letti da questo script: {seen}.")
+        warnings.append(f"{unknown:,} records out of {records:,} are of types this script does not read: {seen}.")
     newer = sorted((v for v in versions if version_key(v) > version_key(TESTED_VERSION)), key=version_key)
     if newer:
         warnings.append(
-            f"Transcript scritti da Claude Code fino alla {newer[-1]}; lo script è stato provato "
-            f"sulla {TESTED_VERSION}. Se una sezione esce vuota o strana, sospetta il formato."
+            f"Transcripts written by Claude Code up to {newer[-1]}; the script was tested "
+            f"on {TESTED_VERSION}. If a section comes out empty or odd, suspect the format."
         )
     return fatal, warnings
 
@@ -615,41 +615,41 @@ def render(main, sub, n_orphaned, project, memory, memory_note, slug, top, warni
     sessions = len(main["sessions"]) or main["files"]
     n_sessions = max(sessions, 1)
 
-    add(f"# Audit del flusso di lavoro - `{slug}`")
+    add(f"# Workflow audit - `{slug}`")
     add("")
-    add("Solo numeri misurati. Interpretazione e azioni: `references/rubric.md`.")
-    add(f"Formato del referto: **v{REPORT_FORMAT}** (si confronta solo con referti dello stesso formato).")
+    add("Measured numbers only. Interpretation and actions: `references/rubric.md`.")
+    add(f"Report format: **v{REPORT_FORMAT}** (compare only with reports in the same format).")
     add("")
     add(
-        f"- Sessioni: **{sessions}** · turni scritti dall'utente: **{main['user_turns']}**"
-        f" · comandi slash: {main['commands']} · compattazioni: {main['compactions']}"
+        f"- Sessions: **{sessions}** · turns written by the user: **{main['user_turns']}**"
+        f" · slash commands: {main['commands']} · compactions: {main['compactions']}"
     )
     add(
-        f"- File letti: {main['files']} di sessione, {sub['files']} di sottoagenti (sezione 7)"
-        f" · file `*.orphaned-*` esclusi: {n_orphaned}"
-        f" · record ripetuti saltati: {main['duplicates'] + sub['duplicates']}"
+        f"- Files read: {main['files']} from sessions, {sub['files']} from subagents (section 7)"
+        f" · `*.orphaned-*` files excluded: {n_orphaned}"
+        f" · repeated records skipped: {main['duplicates'] + sub['duplicates']}"
     )
     durations = main["durations"]
     if durations:
         add(
-            f"- Durata turno: media **{sum(durations) / len(durations) / 1000:.0f} s**"
-            f" su {len(durations)} turni misurati"
+            f"- Turn duration: average **{sum(durations) / len(durations) / 1000:.0f} s**"
+            f" over {len(durations)} measured turns"
         )
     if warnings:
         add("")
-        add("**Controlli sul formato: da leggere prima dei numeri**")
+        add("**Format checks: read these before the numbers**")
         add("")
         for warning in warnings:
             add(f"- {warning}")
     add("")
 
-    # --- La voce che lavorando non si vede.
-    add("## 1. Contesto iniettato automaticamente")
+    # --- The item nobody sees while working.
+    add("## 1. Automatically injected context")
     add("")
-    add("Arriva senza che nessuno lo chieda. Ordinato per totale, non per singolo.")
-    add("«Peso» = caratteri ÷ 4: stima di quanto occupa in contesto, non di quanto è costato.")
+    add("It arrives without anyone asking for it. Sorted by total, not by single item.")
+    add('"Weight" = characters ÷ 4: an estimate of the room it takes in context, not of what it cost.')
     add("")
-    add("| Voce | Volte | Char totali | Peso (~token) | Char medio | Per sessione |")
+    add("| Item | Times | Total chars | Weight (~tokens) | Average chars | Per session |")
     add("|---|---:|---:|---:|---:|---:|")
     total_injected = 0
     for name, chars in main["attach_chars"].most_common():
@@ -660,29 +660,29 @@ def render(main, sub, n_orphaned, project, memory, memory_note, slug, top, warni
             f" {chars // count:,} | {tokens(chars // n_sessions):,} tok |"
         )
     add(
-        f"| **TOTALE** | | **{total_injected:,}** | **{tokens(total_injected):,}** |"
+        f"| **TOTAL** | | **{total_injected:,}** | **{tokens(total_injected):,}** |"
         f" | **{tokens(total_injected // n_sessions):,} tok** |"
     )
     add("")
 
-    # --- Skill: quanto pesano e chi le ha fatte partire.
-    add("## 2. Skill: costo contro uso")
+    # --- Skills: how much they weigh and who started them.
+    add("## 2. Skills: cost versus use")
     add("")
     listed = main["listed_skills"] | sub["listed_skills"]
     sizes = main["skill_listing_sizes"]
     if sizes:
         add(
-            f"L'elenco delle skill è stato iniettato **{len(sizes)} volte**,"
-            f" in media **{sum(sizes) // len(sizes):,} char**"
-            f" (peso ~{tokens(sum(sizes) // len(sizes)):,} token) a volta."
-            f" Sono **{len(listed)}** skill nell'elenco."
+            f"The skill listing was injected **{len(sizes)} times**,"
+            f" on average **{sum(sizes) // len(sizes):,} chars**"
+            f" (weight ~{tokens(sum(sizes) // len(sizes)):,} tokens) each time."
+            f" There are **{len(listed)}** skills in the listing."
         )
         add("")
     loads = resolve_skill_names(main["skill_loads"], listed)
     load_chars = resolve_skill_names(main["skill_load_chars"], listed)
     via_tool = resolve_skill_names(main["skill_tool_calls"], listed)
     if load_chars or via_tool:
-        add("| Skill | Corpo (char) | Caricata | Via tool `Skill` | A mano | Char totali | Peso (~token) |")
+        add("| Skill | Body (chars) | Loaded | Via `Skill` tool | By hand | Total chars | Weight (~tokens) |")
         add("|---|---:|---:|---:|---:|---:|---:|")
         names = [n for n, _ in load_chars.most_common()]
         names += sorted(n for n in via_tool if n not in load_chars)
@@ -698,8 +698,8 @@ def render(main, sub, n_orphaned, project, memory, memory_note, slug, top, warni
             )
         add("")
         add(
-            "«Via tool `Skill`» = l'ha fatta partire il modello. «A mano» = caricamenti che non"
-            " passano dal tool (comando `/nome` scritto dall'utente): caricata − via tool."
+            '"Via `Skill` tool" = the model started it. "By hand" = loads that do not go'
+            " through the tool (a `/name` command typed by the user): loaded − via tool."
         )
         add("")
     used = set(loads) | set(via_tool)
@@ -708,43 +708,43 @@ def render(main, sub, n_orphaned, project, memory, memory_note, slug, top, warni
     never = sorted(n for n in listed if n not in used)
     if never:
         add(
-            f"**Mai usate su questo progetto: {len(never)} su {len(listed)}.**"
-            " Pesano solo nell'elenco."
-            " Raggruppate per plugin, perché si disattivano per plugin, non per skill:"
+            f"**Never used in this project: {len(never)} out of {len(listed)}.**"
+            " They only weigh in the listing."
+            " Grouped by plugin, because they are turned off by plugin, not by skill:"
         )
         add("")
         groups = defaultdict(list)
         for name in never:
             source, _, leaf = name.rpartition(":")
-            groups[source or "(installate localmente)"].append(leaf)
-        add("| Plugin / origine | Skill mai usate | Nomi |")
+            groups[source or "(installed locally)"].append(leaf)
+        add("| Plugin / origin | Skills never used | Names |")
         add("|---|---:|---|")
         for source, leaves in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
             add(f"| `{source}` | {len(leaves)} | {', '.join(sorted(leaves))} |")
         add("")
 
-    # --- Round-trip persi.
-    add("## 3. Round-trip: chiamate che non hanno portato informazione")
+    # --- Wasted round-trips.
+    add("## 3. Round-trips: calls that brought back no information")
     add("")
     tool_table(add, main, top)
     add(
-        f"«A vuoto» si conta solo per {', '.join(f'`{t}`' for t in EMPTY_TOOLS)}:"
-        " gli altri tool rispondono corto anche quando riescono."
+        f"\"Empty\" is counted only for {', '.join(f'`{t}`' for t in EMPTY_TOOLS)}:"
+        " the other tools give short answers even when they succeed."
     )
     add(
-        f"Errori `has not been read yet`: **{main['not_read_errors']}**"
-        " (solo risultati in errore di un tool di scrittura: una modifica tentata prima della lettura)."
+        f"`has not been read yet` errors: **{main['not_read_errors']}**"
+        " (only failed results of a write tool: a change attempted before reading)."
     )
     add("")
 
-    # --- Riletture.
-    add(f"## 4. File più riletti (primi {top})")
+    # --- Re-reads.
+    add(f"## 4. Most re-read files (top {top})")
     add("")
     repeats_by_file = Counter()
     for (_session, path, _offset, _limit), count in main["read_ranges"].items():
         if count > 1:
             repeats_by_file[path] += count - 1
-    add("| File | Letture | Sessioni | Per sessione | Ripetute identiche |")
+    add("| File | Reads | Sessions | Per session | Identical repeats |")
     add("|---|---:|---:|---:|---:|")
     for path, count in main["reads"].most_common(top):
         add(
@@ -753,19 +753,19 @@ def render(main, sub, n_orphaned, project, memory, memory_note, slug, top, warni
         )
     add("")
     add(
-        f"Letture ripetute identiche, tutti i file: **{sum(repeats_by_file.values())}**"
-        " (stessa sessione, stesso file, stesso intervallo, dalla seconda in poi)."
+        f"Identical repeated reads, all files: **{sum(repeats_by_file.values())}**"
+        " (same session, same file, same range, from the second one on)."
     )
-    add("Conta le sole chiamate `Read`: con `Grep` ed `Edit` il numero sale e non è confrontabile.")
+    add("Counts `Read` calls only: with `Grep` and `Edit` the number goes up and is not comparable.")
     add("")
 
-    # --- Percorso caldo.
+    # --- Hot path.
     if project:
         rows = hot_path(project)
-        add("## 5. Percorso caldo: letto a ogni sessione")
+        add("## 5. Hot path: read every session")
         add("")
         if rows:
-            add("| File | Char | Peso (~token) | × sessioni | Nota |")
+            add("| File | Chars | Weight (~tokens) | × sessions | Note |")
             add("|---|---:|---:|---:|---|")
             total = 0
             for label, size, multiplied, note in rows:
@@ -776,95 +776,95 @@ def render(main, sub, n_orphaned, project, memory, memory_note, slug, top, warni
                     times = "-"
                 add(f"| `{label}` | {size:,} | {tokens(size):,} | {times} | {note} |")
             add(
-                f"| **TOTALE moltiplicato** | **{total:,}** | **{tokens(total):,}** |"
+                f"| **TOTAL multiplied** | **{total:,}** | **{tokens(total):,}** |"
                 f" **{tokens(total) * n_sessions:,} tok** | |"
             )
         else:
-            add(f"Nessuno dei file del percorso caldo trovato in `{project}`.")
+            add(f"None of the hot path files found in `{project}`.")
         add("")
 
-    # --- Memoria.
-    add("## 6. Memoria di progetto")
+    # --- Memory.
+    add("## 6. Project memory")
     add("")
     if memory:
-        add(f"Cartella trovata: {memory_note}.")
+        add(f"Folder found: {memory_note}.")
         add(
-            f"`MEMORY.md`: **{memory['index_chars']:,} char**, {memory['index_lines']} righe"
-            f" (peso ~{tokens(memory['index_chars']):,} token), in contesto a ogni sessione"
-            f" = {tokens(memory['index_chars']) * n_sessions:,} token su {n_sessions} sessioni."
+            f"`MEMORY.md`: **{memory['index_chars']:,} chars**, {memory['index_lines']} lines"
+            f" (weight ~{tokens(memory['index_chars']):,} tokens), in context every session"
+            f" = {tokens(memory['index_chars']) * n_sessions:,} tokens over {n_sessions} sessions."
         )
         add("")
         if memory["facts"]:
-            add(f"Fatti in memoria: **{len(memory['facts'])}**")
+            add(f"Facts in memory: **{len(memory['facts'])}**")
             add("")
-            add("| File | Char |")
+            add("| File | Chars |")
             add("|---|---:|")
             for name, size in sorted(memory["facts"], key=lambda x: (-x[1], x[0])):
                 add(f"| `{name}` | {size:,} |")
             add("")
     else:
-        add(f"**Sezione saltata**: {memory_note}.")
+        add(f"**Section skipped**: {memory_note}.")
         add("")
 
-    # --- Sottoagenti.
-    add("## 7. Sottoagenti (contati a parte)")
+    # --- Subagents.
+    add("## 7. Subagents (counted separately)")
     add("")
     if sub["files"]:
         injected = sum(sub["attach_chars"].values())
         add(
-            f"- File: **{sub['files']}** · chiamate a tool: **{sum(sub['tools'].values())}**"
-            f" · contesto iniettato: {injected:,} char (peso ~{tokens(injected):,} token)"
+            f"- Files: **{sub['files']}** · tool calls: **{sum(sub['tools'].values())}**"
+            f" · injected context: {injected:,} chars (weight ~{tokens(injected):,} tokens)"
         )
         add("")
         tool_table(add, sub, top)
     else:
-        add("Nessun file di sottoagente in questa cartella.")
+        add("No subagent files in this folder.")
         add("")
 
-    # --- Consumo letto dal transcript.
-    add("## 8. Token contati dall'API (letti dal transcript)")
+    # --- Usage read from the transcript.
+    add("## 8. Tokens counted by the API (read from the transcript)")
     add("")
     if main["requests"] + sub["requests"] == 0:
-        add("**Non misurata**: nei record non c'è il campo `usage`. Non vuol dire zero token.")
+        add("**Not measured**: the records have no `usage` field. It does not mean zero tokens.")
         add("")
     else:
-        add("| | Richieste | " + " | ".join(label for _, label in USAGE_FIELDS) + " |")
+        add("| | Requests | " + " | ".join(label for _, label in USAGE_FIELDS) + " |")
         add("|---|---:|" + "---:|" * len(USAGE_FIELDS))
-        add(usage_row("Sessioni", main))
-        add(usage_row("Sottoagenti", sub))
+        add(usage_row("Sessions", main))
+        add(usage_row("Subagents", sub))
         add("")
     add(
-        "Somma di `message.usage`, un conteggio per richiesta (i record con lo stesso id valgono uno)."
-        " «Lettura cache» è contesto riletto a ogni richiesta: cresce con la lunghezza della sessione."
-        " Non si somma ai pesi delle sezioni 1, 2, 5 e 6, che dicono cosa entra in contesto,"
-        " non quante volte viene riletto. Nessun prezzo: dipende dal modello e dal piano."
+        "Sum of `message.usage`, counted once per request (records with the same id count as one)."
+        ' "Cache read" is context re-read at every request: it grows with session length.'
+        " Do not add it to the weights of sections 1, 2, 5 and 6, which say what enters context,"
+        " not how many times it is re-read. No prices: they depend on model and plan."
     )
     add("")
 
     add("---")
     add("")
-    add("**Limiti**: il formato dei transcript è interno a Claude Code e può cambiare a ogni versione.")
-    add("I transcript più vecchi di 30 giorni (`cleanupPeriodDays`) non ci sono più: il referto copre ciò che resta.")
-    add(f"Script provato sulla {TESTED_VERSION}: i controlli sul formato in testa dicono se qualcosa non torna.")
-    add("Gli `@import` dei CLAUDE.md non sono seguiti.")
-    add(f"«A vuoto» = risultato sotto {EMPTY_RESULT_MAX_CHARS} char: è una soglia, non una verità.")
+    add("**Limits**: the transcript format is internal to Claude Code and can change with every version.")
+    add("Transcripts older than 30 days (`cleanupPeriodDays`) are gone: the report covers what is left.")
+    add(f"Script tested on {TESTED_VERSION}: the format checks at the top say whether something is off.")
+    add("`@import` lines in CLAUDE.md files are not followed.")
+    add(f'"Empty" = result of at most {EMPTY_RESULT_MAX_CHARS} chars: a threshold, not a truth.')
     return "\n".join(lines) + "\n"
 
 
-# --------------------------------------------------------------------------- riga di comando
+# --------------------------------------------------------------------------- command line
 
 def positive_int(value):
     try:
         number = int(value)
     except ValueError:
-        raise argparse.ArgumentTypeError(f"serve un numero intero, non «{value}»")
+        raise argparse.ArgumentTypeError(f"expected an integer, not '{value}'")
     if number < 1:
-        raise argparse.ArgumentTypeError("deve essere almeno 1")
+        raise argparse.ArgumentTypeError("must be at least 1")
     return number
 
 
 def resolve_target(target: str):
-    """Slug, cartella di transcript, oppure cartella di progetto (si risale al suo slug)."""
+    """Slug, transcript folder, or project folder (traced back to its slug)."""
     folder = Path(target)
     looks_like_path = folder.is_absolute() or "/" in target or "\\" in target
     if not looks_like_path:
@@ -876,7 +876,7 @@ def resolve_target(target: str):
             return folder
         guessed = projects_dir() / slug_of(folder.resolve())
         if guessed.is_dir():
-            print(f"«{target}» è una cartella di progetto: uso i transcript di {guessed.name}", file=sys.stderr)
+            print(f"'{target}' is a project folder: using the transcripts of {guessed.name}", file=sys.stderr)
             return guessed
         return folder
     return None
@@ -885,12 +885,12 @@ def resolve_target(target: str):
 def list_slugs():
     base = projects_dir()
     if not base.is_dir():
-        print(f"Nessuna cartella dei transcript in {base} (controlla CLAUDE_CONFIG_DIR)", file=sys.stderr)
+        print(f"No transcript folder at {base} (check CLAUDE_CONFIG_DIR)", file=sys.stderr)
         return 1
-    print(f"Slug disponibili in {base}:\n")
+    print(f"Available slugs in {base}:\n")
     for folder in sorted(base.iterdir()):
         if folder.is_dir():
-            print(f"  {len(main_files(folder)):>4} sessioni  {folder.name}")
+            print(f"  {len(main_files(folder)):>4} sessions  {folder.name}")
     return 0
 
 
@@ -903,8 +903,8 @@ def is_inside(path: Path, parent: Path) -> bool:
 
 
 def output_path(out: str, in_project: bool, project, slug: str):
-    """Dove scrivere il referto. Fuori dal progetto misurato, salvo richiesta esplicita:
-    un referto lasciato nel repository lo sporca e ne porta in giro il percorso."""
+    """Where to write the report. Outside the measured project, unless explicitly requested:
+    a report left in the repository dirties it and carries its path around."""
     path = Path(out).expanduser()
     if in_project:
         return path, None
@@ -917,8 +917,8 @@ def output_path(out: str, in_project: bool, project, slug: str):
     for root in roots:
         if is_inside(path, root):
             return None, (
-                f"--out finirebbe dentro il progetto misurato ({root}). "
-                "Scegli un percorso esterno, oppure aggiungi --in-project se lo vuoi proprio lì."
+                f"--out would end up inside the measured project ({root}). "
+                "Choose a path outside it, or add --in-project if you really want it there."
             )
     return path, None
 
@@ -927,40 +927,40 @@ def build_parser():
     parser = argparse.ArgumentParser(
         prog="workflow_audit.py",
         description=(
-            "Misura dai transcript di Claude Code dove vanno contesto e round-trip di un progetto "
-            "e scrive un referto Markdown di soli numeri. Senza argomenti elenca gli slug disponibili."
+            "Measures from Claude Code transcripts where a project's context and round-trips go "
+            "and writes a numbers-only Markdown report. Without arguments it lists the available slugs."
         ),
         epilog=(
-            "Uscita: 0 referto prodotto, 1 nessun record da misurare, 2 argomenti sbagliati, "
-            "3 formato dei transcript non riconosciuto. "
-            "I transcript si cercano in $CLAUDE_CONFIG_DIR/projects, altrimenti in ~/.claude/projects."
+            "Exit: 0 report produced, 1 no records to measure, 2 wrong arguments, "
+            "3 transcript format not recognized. "
+            "Transcripts are looked up in $CLAUDE_CONFIG_DIR/projects, otherwise in ~/.claude/projects."
         ),
     )
     parser.add_argument(
         "target", nargs="?",
-        help="slug del progetto, cartella dei transcript, oppure cartella del progetto",
+        help="project slug, transcript folder, or project folder",
     )
     parser.add_argument(
         "--project", metavar="DIR",
-        help="cartella del progetto: aggiunge il percorso caldo (sezione 5) e aiuta a trovare la memoria",
+        help="project folder: adds the hot path (section 5) and helps find the memory",
     )
     parser.add_argument(
         "--out", metavar="FILE",
-        help="scrive il referto su file; un nome relativo finisce in <config>/workflow-audit/",
+        help="write the report to a file; a relative name ends up in <config>/workflow-audit/",
     )
     parser.add_argument(
         "--in-project", action="store_true",
-        help="con --out: accetta un percorso dentro il progetto misurato (relativo alla cartella corrente)",
+        help="with --out: accept a path inside the measured project (relative to the current folder)",
     )
     parser.add_argument(
         "--top", metavar="N", type=positive_int, default=DEFAULT_TOP,
-        help=f"righe per tabella (default {DEFAULT_TOP})",
+        help=f"rows per table (default {DEFAULT_TOP})",
     )
     return parser
 
 
 def main(argv=None):
-    for stream in (sys.stdout, sys.stderr):  # console Windows: evita UnicodeEncodeError
+    for stream in (sys.stdout, sys.stderr):  # Windows console: avoids UnicodeEncodeError
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     parser = build_parser()
@@ -971,19 +971,19 @@ def main(argv=None):
 
     folder = resolve_target(args.target)
     if folder is None:
-        parser.error(f"cartella non trovata: {args.target} (senza argomenti elenco gli slug)")
+        parser.error(f"folder not found: {args.target} (run without arguments to list the slugs)")
 
     project = Path(args.project) if args.project else None
     if project and not project.is_dir():
-        parser.error(f"--project non è una cartella: {project}")
+        parser.error(f"--project is not a folder: {project}")
 
     seen = set()
     main_stats = analyze(main_files(folder), seen)
     sub_stats = analyze(subagent_files(folder), seen)
     if main_stats["records"] + sub_stats["records"] == 0:
         print(
-            f"Nessun record da misurare in {folder}: non è una cartella di transcript, oppure è vuota. "
-            "Lancia lo script senza argomenti per vedere gli slug disponibili.",
+            f"No records to measure in {folder}: it is not a transcript folder, or it is empty. "
+            "Run the script without arguments to see the available slugs.",
             file=sys.stderr,
         )
         return 1
@@ -991,10 +991,10 @@ def main(argv=None):
     fatal, warnings = format_check(main_stats, sub_stats)
     if fatal:
         print(
-            f"Formato dei transcript non riconosciuto in {folder}: nessun numero prodotto.\n"
+            f"Transcript format not recognized in {folder}: no numbers produced.\n"
             + "".join(f"  - {reason}\n" for reason in fatal)
-            + f"Il formato è interno a Claude Code e cambia tra le versioni; questo script è stato "
-            f"provato sulla {TESTED_VERSION}. Usa /context e /skill-doctor per la sessione in corso.",
+            + f"The format is internal to Claude Code and changes between versions; this script was "
+            f"tested on {TESTED_VERSION}. Use /context and /skill-doctor for the current session.",
             file=sys.stderr,
         )
         return 3
@@ -1014,7 +1014,7 @@ def main(argv=None):
         parser.error(problem)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
-    print(f"Referto scritto: {path}  ({len(text):,} char)")
+    print(f"Report written: {path}  ({len(text):,} chars)")
     return 0
 
 

@@ -1,88 +1,89 @@
-# Audit del flusso di lavoro: <NOME PROGETTO>
+<!-- Write the report in the user's language: translate headings and labels too. Delete this line. -->
+# Workflow audit: <PROJECT NAME>
 
-**Data**: <AAAA-MM-GG> · **Sessioni misurate**: <N> · **Formato del referto**: v2 ·
-**Numeri completi**: `<file-allegato>.md`
+**Date**: <YYYY-MM-DD> · **Sessions measured**: <N> · **Report format**: v2 ·
+**Full numbers**: `<attached-file>.md`
 
-**Controlli sul formato**: <copiati dalla testa del file dei numeri, oppure «nessuno»>
+**Format checks**: <copied from the top of the numbers file, or "none">
 
-## Numero di partenza
+## Starting number
 
-> Da citare alla prossima rimisura, altrimenti il confronto è impossibile. Si confronta solo
-> con referti dello stesso formato.
+> To be cited at the next measurement, otherwise no comparison is possible. Compare only with
+> reports in the same format.
 
-| Voce | Adesso |
+| Item | Now |
 |---|---:|
-| Contesto iniettato per sessione (peso stimato) | **<N> token** |
-| Contesto iniettato sul periodo (peso stimato) | **<N> token** |
-| Skill nell'elenco / mai usate | **<N> / <N>** |
-| Letture ripetute identiche | **<N>** |
-| Percorso caldo, totale moltiplicato | **<N> token** |
-| Lettura cache per richiesta (sezione 8, contata dall'API) | **<N> token** |
+| Injected context per session (estimated weight) | **<N> tokens** |
+| Injected context over the period (estimated weight) | **<N> tokens** |
+| Skills in the listing / never used | **<N> / <N>** |
+| Identical repeated reads | **<N>** |
+| Hot path, total multiplied | **<N> tokens** |
+| Cache read per request (section 8, counted by the API) | **<N> tokens** |
 
-## Azioni, in ordine di token risparmiabili
+## Actions, ranked by tokens saved
 
-> Ogni azione porta il suo numero. Il risparmio è una **previsione**: solo la rimisura la conferma.
+> Every action carries its number. The saving is a **forecast**: only measuring again confirms it.
 
-### 1. <azione>: stima ~<N> token/sessione
+### 1. <action>: estimated ~<N> tokens/session
 
-- **Misurato**: <il numero dal referto, con la sezione da cui viene>
-- **Perché**: <cosa non va, in una frase; il codice del principio solo se `workflow-principles` è installata, es. P8 costo fisso d'avvio>
-- **Come**: <passi concreti>
-- **Rischio**: <cosa si perde, o "nessuno">
+- **Measured**: <the number from the report, with the section it comes from>
+- **Why**: <what is wrong, in one sentence; the principle code only if `workflow-principles` is installed, e.g. P8 fixed startup cost>
+- **How**: <concrete steps>
+- **Risk**: <what is lost, or "none">
 
-### 2. <azione>: stima ~<N> token/sessione
+### 2. <action>: estimated ~<N> tokens/session
 
-<idem>
+<same>
 
-### 3. <azione>: stima ~<N> token/sessione
+### 3. <action>: estimated ~<N> tokens/session
 
-<idem>
+<same>
 
-## Visto e lasciato stare
+## Seen and left alone
 
-> Serve tanto quanto l'elenco sopra: dice che è stato guardato e scartato, non dimenticato.
+> As useful as the list above: it says this was looked at and discarded, not forgotten.
 
-| Voce | Numero | Perché non intervengo |
+| Item | Number | Why no action |
 |---|---:|---|
-| <voce> | <N> | <volume troppo basso / non azionabile / il rimedio costa più del male> |
+| <item> | <N> | <volume too low / not actionable / the remedy costs more than the problem> |
 
-## Memoria di progetto
+## Project memory
 
-- File: **<N>** · `MEMORY.md`: **<N> char**, <N> righe (oppure: non misurata, <motivo dato dallo script>)
-- <un rigo per ogni file problematico, con cosa ci va fatto>
-- Sano: <elenco dei file che vanno bene>
+- Files: **<N>** · `MEMORY.md`: **<N> chars**, <N> lines (or: not measured, <reason given by the script>)
+- <one line for each problematic file, with what to do about it>
+- Healthy: <list of the files that are fine>
 
-## Percorso caldo
+## Hot path
 
-| File | Char | Oltre soglia? | Intervento |
+| File | Chars | Over threshold? | Remedy |
 |---|---:|---|---|
-| `<file>` | <N> | <sì/no> | <cosa> |
+| `<file>` | <N> | <yes/no> | <what> |
 
-**Prosa contro hook**: <quali regole del CLAUDE.md dovrebbero essere hook perché devono valere
-davvero, e quali possono restare prosa perché servono solo a far capire>
+**Prose versus hooks**: <which CLAUDE.md rules should be hooks because they really have to
+hold, and which can stay prose because they only help understanding>
 
-## Sottoagenti
+## Subagents
 
-<file, chiamate, contesto iniettato dalla sezione 7; "nessuno" se la sezione manca>
+<files, calls, injected context from section 7; "none" if the section is missing>
 
-## Sovrapposizioni contate una volta sola
+## Overlaps counted only once
 
-> Dichiara quali risparmi si sommano e quali no, altrimenti il totale è gonfiato.
+> State which savings add up and which don't, otherwise the total is inflated.
 
-<es. "le azioni 1 e 2 agiscono sullo stesso plugin: il risparmio combinato è ~N token, non la somma">
+<e.g. "actions 1 and 2 act on the same plugin: the combined saving is ~N tokens, not the sum">
 
-## Cosa rimisurare
+## What to measure again
 
 ```bash
-python "<cartella della skill workflow-audit>/scripts/workflow_audit.py" <slug> --project <cartella> --out AUDIT-<data>.md
+python "<folder of the workflow-audit skill>/scripts/workflow_audit.py" <slug> --project <folder> --out AUDIT-<date>.md
 ```
 
-Il file finisce in `<config>/workflow-audit/`, accanto ai referti precedenti. Confronta la riga
-**TOTALE** della sezione 1 e, nella sezione 8, i numeri **per richiesta**. Cadenza: ogni ~20 sessioni.
+The file goes to `<config>/workflow-audit/`, next to the earlier reports. Compare the **TOTAL**
+row of section 1 and, in section 8, the numbers **per request**. Every ~20 sessions.
 
 ---
 
-**Limiti di questo referto**: i «pesi» sono stime a ~4 char per token; solo la sezione 8 è letta
-dall'API. Copre i transcript rimasti (di norma gli ultimi 30 giorni), in un formato interno a
-Claude Code che può cambiare. Le soglie della rubrica sono tarature su un campione, non verità.
-Il risparmio previsto non è un risparmio misurato. <altri limiti specifici del caso>
+**Limits of this report**: "weights" are estimates at ~4 chars per token; only section 8 is read
+from the API. It covers the transcripts still on disk (normally the last 30 days), in a format
+internal to Claude Code that can change. The rubric's thresholds are calibrated on one sample,
+not truths. A forecast saving is not a measured saving. <other limits specific to this case>

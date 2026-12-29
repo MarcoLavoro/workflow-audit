@@ -22,7 +22,7 @@ Nessun consiglio senza il numero che lo giustifica. Senza numeri escono raccoman
 | Memoria | Cosa si porta dietro, e quanto pesa? |
 | Sottoagenti e token API | Quanto ha contato davvero l'API? |
 
-Un estratto del referto, su 12 sessioni **di prova con dati finti**:
+Un estratto del referto, su 12 sessioni **di prova con dati finti** (intestazioni tradotte: lo script scrive in inglese, il referto di Claude è nella tua lingua):
 
 | Skill | Corpo (char) | Caricata | Via tool `Skill` | A mano | Peso (~token) |
 |---|---:|---:|---:|---:|---:|

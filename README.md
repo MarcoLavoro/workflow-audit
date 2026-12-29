@@ -22,7 +22,7 @@ No advice without the number behind it. Without numbers you get generic recommen
 | Memory | What is carried along, and how much does it weigh? |
 | Subagents and API tokens | What did the API actually count? |
 
-An excerpt from a report, on 12 **test sessions with fake data** (headers translated):
+An excerpt from a report, on 12 **test sessions with fake data**:
 
 | Skill | Body (chars) | Loaded | Via `Skill` tool | By hand | Weight (~tokens) |
 |---|---:|---:|---:|---:|---:|
@@ -60,7 +60,7 @@ Then open a new Claude Code session. To have it in one project only, use `.claud
 To update it: `git -C "$HOME/.claude/skills/workflow-audit" pull`. The folder must keep the name `workflow-audit`.
 
 > [!NOTE]
-> The skill's own texts are in Italian. The `/workflow-audit` command works whatever language you write in; the English phrases below have not been tested.
+> The skill's instructions are in English; Claude answers in the language you write in. The phrases below have not been tested in a real session.
 
 ## How to use it
 
@@ -95,7 +95,7 @@ python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py" <project>
 ## Requirements and limits
 
 - Python 3, standard library only. The script runs on your computer and sends nothing over the network.
-- The script's output and the report template are in Italian.
+- The script's output is in English; the report Claude writes follows your language.
 - You need at least ten sessions or so. Claude Code deletes the ones older than 30 days, unless you change the setting.
 - The session format is internal to Claude Code and may change. The script was tested on version 2.1.358: if it doesn't recognize the format it stops, instead of giving wrong numbers.
 - Weights are estimates (characters ÷ 4) and the thresholds come from a single project of the author's.

@@ -1,121 +1,123 @@
 ---
 name: workflow-audit
 description: >-
-  Audit del MODO DI LAVORARE su un progetto, non del suo codice: misura dai transcript di Claude Code dove vanno token e round-trip (contesto iniettato a ogni sessione, elenco skill, corpo delle skill × caricamenti, chiamate a vuoto, file riletti, memoria, percorso caldo) e scrive un referto .md con azioni ordinate per token risparmiabili. Usala per «fai una retro», «consumo troppi token», «l'avvio sessione costa troppo», «ho troppe skill», «quali file rileggo di continuo», «questa skill vale quello che costa», e come misura prima/dopo di un intervento di ottimizzazione. NON è per il codice del progetto (→ cleanup-discipline) né per mapparne l'architettura (→ project-mapper).
+  Audits HOW you work on a project, not its code: measures from Claude Code transcripts where tokens and round-trips go (context injected every session, skill listing, empty calls, re-read files, memory, hot path) and writes an .md report with actions ranked by tokens saved. Use it for "do a retro", "I'm using too many tokens", "session startup costs too much", "I have too many skills", "is this skill worth its cost", «fai una retro», «consumo troppi token», «ho troppe skill», «quali file rileggo», and to measure before/after an optimization. NOT for the project's code (→ cleanup-discipline) nor for mapping its architecture (→ project-mapper).
 ---
 
 # Workflow audit
 
-Un audit del metodo. Produce un file `.md` con le azioni, ognuna col suo numero accanto.
+An audit of the method. It produces an `.md` file with the actions, each with its number next to it.
 
-> **La regola che rende utile questa skill**: nessuna azione si propone senza il numero che la
-> giustifica. Senza numeri escono raccomandazioni generiche, e quelle non cambiano nulla.
+> **The rule that makes this skill useful**: no action is proposed without the number that
+> justifies it. Without numbers you get generic recommendations, and those change nothing.
 
-## Cosa aggiunge agli strumenti già integrati
+**Language**: reply and write the final report in the user's language. The script's output is
+in English: translate the labels, never the numbers.
 
-Quando bastano i comandi di Claude Code, si usano quelli: `/context` dice cosa riempie la
-finestra **adesso**; `/skill-doctor` quanto pesa ogni skill e quali restano in elenco senza
-partire mai; `/insights` racconta come lavori, non i token.
+## What it adds to the built-in tools
 
-Questa skill copre ciò che resta: **un progetto intero su tutte le sessioni rimaste**,
-incrociando transcript, memoria e percorso caldo; conta anche tool differiti, istruzioni MCP,
-chiamate a vuoto e file riletti; e lascia **un file**, così il confronto prima/dopo si può fare.
+When Claude Code's own commands are enough, use those: `/context` says what fills the window
+**now**; `/skill-doctor` how much each skill weighs and which ones stay listed without ever
+starting; `/insights` tells how you work, not the tokens.
 
-## Procedura
+This skill covers the rest: **a whole project over all the sessions still on disk**, crossing
+transcripts, memory and hot path; it also counts deferred tools, MCP instructions, empty calls
+and re-read files; and it leaves **a file**, so a before/after comparison is possible.
 
-### Step 1 - Misura
+## Procedure
+
+### Step 1 - Measure
 
 ```bash
-# senza argomenti: elenca gli slug e le loro sessioni
+# no arguments: list the slugs and their sessions
 python "${CLAUDE_SKILL_DIR}/scripts/workflow_audit.py"
 
-# retro veloce: i numeri su stdout, niente file
+# quick retro: numbers on stdout, no file
 python "${CLAUDE_SKILL_DIR}/scripts/workflow_audit.py" <slug>
 
-# audit completo: il referto dei numeri su file
-python "${CLAUDE_SKILL_DIR}/scripts/workflow_audit.py" <slug> --project <cartella-progetto> --out AUDIT.md
+# full audit: the report of the numbers goes to a file
+python "${CLAUDE_SKILL_DIR}/scripts/workflow_audit.py" <slug> --project <project-folder> --out AUDIT.md
 ```
 
-`${CLAUDE_SKILL_DIR}` è la cartella di questa skill: lo script non sta nel progetto, quindi
-un percorso relativo non lo troverebbe. Dove `python` non esiste si chiama `python3`.
+`${CLAUDE_SKILL_DIR}` is this skill's folder: the script is not in the project, so a relative
+path would not find it. Where `python` doesn't exist it is called `python3`.
 
-- **Slug**: il percorso del progetto con ogni carattere non alfanumerico cambiato in `-`
-  (`C:\demo\shop` → `C--demo-shop`), sotto `~/.claude/projects/` o `$CLAUDE_CONFIG_DIR/projects/`.
-  Non indovinarlo: elencali.
-- **`--project`** aggiunge il percorso caldo (`CLAUDE.md`, `.claude/rules/`, `pmap/`) e aiuta
-  a trovare la memoria. Senza, quella sezione salta e il resto funziona.
-- **`--out`** con un nome relativo scrive in `<config>/workflow-audit/`: dentro il progetto
-  il referto finirebbe nel percorso che misura. `--in-project` se lo vuoi proprio lì.
-- **Uscita 1** = nessun record. **Uscita 3** = formato dei transcript non riconosciuto, nessun
-  numero: riporta il messaggio e rimanda a `/context` e `/skill-doctor`, non stimare a occhio.
+- **Slug**: the project path with every non-alphanumeric character turned into `-`
+  (`C:\demo\shop` → `C--demo-shop`), under `~/.claude/projects/` or `$CLAUDE_CONFIG_DIR/projects/`.
+  Don't guess it: list them.
+- **`--project`** adds the hot path (`CLAUDE.md`, `.claude/rules/`, `pmap/`) and helps find
+  the memory. Without it that section is skipped and the rest works.
+- **`--out`** with a relative name writes to `<config>/workflow-audit/`: inside the project
+  the report would end up in the path it measures. `--in-project` if you really want it there.
+- **Exit 1** = no records. **Exit 3** = transcript format not recognized, no numbers: report
+  the message and point to `/context` and `/skill-doctor`, don't estimate by eye.
 
-Serve **almeno una decina di sessioni** perché i numeri dicano qualcosa. Sotto, il rumore
-supera il segnale: dillo, invece di produrre un referto che sembra solido.
+It takes **at least ten sessions or so** for the numbers to mean something. Below that, noise
+beats signal: say so, instead of producing a report that looks solid.
 
-**Retro veloce o audit completo?** «Fai una retro», «dove se ne va il contesto», «ha
-funzionato l'intervento?» → basta lo Step 1 su stdout: riporta i conteggi (non impressioni)
-e fermati lì. Il referto con le azioni (Step 2-4) serve quando l'utente chiede cosa cambiare.
-Un numero si legge sempre come **dimensione × frequenza**: un corpo skill da 13 000 char
-caricato una volta è irrilevante, caricato 119 volte pesa ~400 000 token.
+**Quick retro or full audit?** "Do a retro", "where does the context go", "did the change
+work?" → Step 1 on stdout is enough: report the counts (not impressions) and stop there. The
+report with the actions (Steps 2-4) is for when the user asks what to change.
+Always read a number as **size × frequency**: a 13,000-char skill body loaded once is
+irrelevant, loaded 119 times it weighs ~400,000 tokens.
 
-### Step 2 - Leggi le altre due fonti
+### Step 2 - Read the other two sources
 
-Queste due le leggi tu, perché richiedono giudizio:
+You read these two yourself, because they take judgment:
 
-- **La memoria**: la cartella la indica la sezione 6 del referto (o spiega perché non l'ha
-  trovata). Apri i file, non solo le dimensioni: cerca stato di progetto travestito da fatto,
-  riferimenti tecnici voluminosi, fatti che il repo già registra.
-- **Il percorso caldo** (`CLAUDE.md`, regole, hook in `settings*.json`, `pmap/INDEX.md`): guarda
-  **cosa c'è scritto**, non quanto pesa. Questa regola scatta da sola, o è prosa che qualcuno
-  deve ricordarsi di applicare?
+- **Memory**: section 6 of the report gives the folder (or says why it wasn't found). Open the
+  files, don't just look at sizes: look for project state disguised as fact, bulky technical
+  references, facts the repo already records.
+- **The hot path** (`CLAUDE.md`, rules, hooks in `settings*.json`, `pmap/INDEX.md`): look at
+  **what it says**, not how much it weighs. Does this rule trigger by itself, or is it prose
+  somebody has to remember to apply?
 
-### Step 3 - Diagnostica
+### Step 3 - Diagnose
 
-Leggi `references/rubric.md`: ogni voce del referto ha soglia e intervento. Ordina per
-**token risparmiabili**, non per gravità percepita. Due trappole rendono sbagliato un referto:
-i **risparmi che si sovrappongono** (un plugin disattivato abbassa più voci insieme: si conta
-una volta) e le **percentuali senza volume** (75 % a vuoto su 4 chiamate non è un problema).
+Read `references/rubric.md`: every item in the report has a threshold and a remedy. Sort by
+**tokens saved**, not by perceived severity. Two traps make a report wrong: **overlapping
+savings** (one plugin turned off lowers several items at once: count it once) and
+**percentages without volume** (75% empty over 4 calls is not a problem).
 
-### Step 4 - Scrivi il referto
+### Step 4 - Write the report
 
-Parti da `assets/report_template.md`. Il file dei numeri dello Step 1 è l'allegato: si cita,
-non si riscrive a mano, e il referto si salva accanto a lui, non nel progetto. In testa va il **numero di partenza**, altrimenti il
-confronto dopo è impossibile.
+Start from `assets/report_template.md`. The numbers file from Step 1 is the attachment: cite
+it, don't retype it, and save the report next to it, not in the project. The **starting
+number** goes at the top, otherwise a later comparison is impossible.
 
-### Step 5 - Rimisura
+### Step 5 - Measure again
 
-Il valore è il **delta**: dopo gli interventi, stesso comando e confronto della riga TOTALE.
-Cadenza: ogni ~20 sessioni.
+The value is in the **delta**: after the changes, same command and compare the TOTAL row
+(`TOTALE` in reports made by the earlier Italian version). Every ~20 sessions.
 
-## Confini
+## Boundaries
 
-- **Non è un audit del codice**: niente qualità, bug, architettura (→ `cleanup-discipline`,
-  `project-mapper`, se installate).
-- **Non tocca il progetto e non applica gli interventi.** Disattivare plugin, scollegare server MCP, spezzare skill
-  sono decisioni dell'utente, e alcune cambiano l'ambiente di tutti i progetti.
+- **Not a code audit**: no quality, bugs or architecture (→ `cleanup-discipline`,
+  `project-mapper`, if installed).
+- **It doesn't touch the project and doesn't apply the changes.** Turning off plugins,
+  disconnecting MCP servers and splitting skills are the user's decisions, and some of them
+  change the environment of every project.
 
-## Con le altre skill del sistema
+## With the other skills of the system
 
-Funziona da sola. La rubrica cita i principi P1-P12 di `workflow-principles`: se è installata
-accanto, il testo è in `../workflow-principles/references/principles.md`; se manca, ogni voce
-della rubrica dice comunque l'intervento per esteso.
+It works on its own. The rubric cites principles P1-P12 of `workflow-principles`: if installed
+next to this one, the text is in `../workflow-principles/references/principles.md`; if not,
+every item of the rubric still spells out the remedy.
 
-## Limiti
+## Limits
 
-- Il formato dei transcript è **interno** a Claude Code e può cambiare a ogni versione (script
-  provato sulla 2.1.358). Se in testa al referto ci sono «controlli sul formato», riportali
-  prima dei numeri: dicono quali sezioni non sono affidabili.
-- I transcript oltre i 30 giorni vengono cancellati (`cleanupPeriodDays`): il referto copre
-  ciò che resta.
-- «Peso» = caratteri ÷ 4, una stima di ciò che entra in contesto. I token contati dall'API
-  stanno nella sezione 8.
-- I sottoagenti sono contati a parte (sezione 7), mai sommati alle sessioni.
-- Referto **formato v2**: turni utente, chiamate a vuoto ed errori di lettura non si
-  confrontano con referti fatti prima.
-- Soglie = tarature su un campione; risparmio = **previsione**: lo conferma solo la rimisura.
+- The transcript format is **internal** to Claude Code and can change with every version
+  (script tested on 2.1.358). If the report starts with "format checks", pass them on before
+  the numbers: they say which sections are not reliable.
+- Transcripts older than 30 days are deleted (`cleanupPeriodDays`): the report covers what is left.
+- "Weight" = characters ÷ 4, an estimate of what enters context. Tokens counted by the API are
+  in section 8.
+- Subagents are counted separately (section 7), never added to the sessions.
+- Report **format v2**: user turns, empty calls and read errors can't be compared with v1 reports.
+- Thresholds = calibrated on one sample; savings = a **forecast**: only measuring again confirms it.
 
-## File della skill
+## Files in this skill
 
-- `scripts/workflow_audit.py`: misura e scrive il referto dei numeri
-- `references/rubric.md`: da aprire allo Step 3, numero → soglia → intervento
-- `assets/report_template.md`: da aprire allo Step 4, struttura del referto finale
+- `scripts/workflow_audit.py`: measures and writes the report of the numbers
+- `references/rubric.md`: open it at Step 3, number → threshold → remedy
+- `assets/report_template.md`: open it at Step 4, structure of the final report
