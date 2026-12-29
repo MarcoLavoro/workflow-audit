@@ -1,115 +1,119 @@
-<p align="center"><img src=".github/banner.svg" alt="workflow-audit: Misura dove finiscono i token nelle sessioni" width="100%"></p>
+<p align="center"><img src=".github/banner.svg" alt="workflow-audit: Measures where the tokens go in your sessions" width="100%"></p>
+
+<p align="right"><b>English</b> · <a href="README.it.md">Italiano</a></p>
 
 # workflow-audit
 
-**Scopri dove finiscono i token nelle tue sessioni di Claude Code.** Uno script legge le sessioni salvate sul tuo computer e misura; Claude trasforma i numeri in azioni ordinate per risparmio.
+**Find out where the tokens go in your Claude Code sessions.** A script reads the sessions saved on your computer and measures; Claude turns the numbers into actions, ranked by savings. It audits how you work, not your code.
 
-> **In English:** audits how you work with Claude Code, not your code. A local script measures injected context, skill costs, wasted calls and re-read files from your transcripts, then Claude turns the numbers into ranked actions. The skill is written in Italian.
+## The rule
 
-## La regola
+No advice without the number behind it. Without numbers you get generic recommendations, and those change nothing.
 
-Nessun consiglio senza il numero che lo giustifica. Senza numeri escono raccomandazioni generiche, e quelle non cambiano nulla.
+## What it measures
 
-## Cosa misura
-
-| Voce | La domanda a cui risponde |
+| Item | The question it answers |
 |---|---|
-| Contesto iniettato | Quanto pesa ogni sessione prima ancora di iniziare? |
-| Skill | Quali carichi spesso, e quali non usi mai? |
-| Chiamate a vuoto | Quante ricerche non hanno trovato niente? |
-| File riletti | Quali file apre di continuo? |
-| Percorso caldo | Quanto costano `CLAUDE.md` e gli altri file letti ogni volta? |
-| Memoria | Cosa si porta dietro, e quanto pesa? |
-| Sottoagenti e token API | Quanto ha contato davvero l'API? |
+| Injected context | How heavy is each session before it even starts? |
+| Skills | Which ones do you load often, and which never? |
+| Wasted calls | How many searches found nothing? |
+| Re-read files | Which files does Claude keep opening? |
+| Hot path | What do `CLAUDE.md` and the other always-read files cost? |
+| Memory | What is carried along, and how much does it weigh? |
+| Subagents and API tokens | What did the API actually count? |
 
-Un estratto del referto, su 12 sessioni **di prova con dati finti**:
+An excerpt from a report, on 12 **test sessions with fake data** (headers translated):
 
-| Skill | Corpo (char) | Caricata | Via tool `Skill` | A mano | Peso (~token) |
+| Skill | Body (chars) | Loaded | Via `Skill` tool | By hand | Weight (~tokens) |
 |---|---:|---:|---:|---:|---:|
 | `big-setup` | 12,000 | 12 | 12 | 0 | 36,000 |
 | `house-style` | 300 | 3 | 0 | 3 | 225 |
 
-> **Mai usate su questo progetto: 38 su 40.** Pesano solo nell'elenco.
+> **Never used in this project: 38 out of 40.** They only weigh in the listing.
 
-Un numero si legge sempre come **dimensione × frequenza**: una skill grande caricata una volta non è un problema, caricata a ogni sessione sì.
+Always read a number as **size × frequency**: a big skill loaded once is not a problem, one loaded every session is.
 
-## Come funziona
+## How it works
 
 ```mermaid
 flowchart LR
-    A[Misura] --> B[Legge memoria e regole]
-    B --> C[Confronta con le soglie]
-    C --> D[Referto con le azioni]
-    D --> E[Tu decidi cosa cambiare]
-    E --> F[Rimisura]
+    A[Measure] --> B[Read memory and rules]
+    B --> C[Compare with thresholds]
+    C --> D[Report with actions]
+    D --> E[You decide what to change]
+    E --> F[Measure again]
     F --> A
 ```
 
-La skill **non applica nulla da sola**: disattivare un plugin o una skill resta una tua scelta.
+The skill **applies nothing by itself**: turning off a plugin or a skill is your call.
 
-## Installazione
+## Installation
 
-I comandi sono gli stessi su Windows (PowerShell), macOS e Linux:
+The commands are the same on Windows (PowerShell), macOS and Linux:
 
 ```bash
 git clone https://github.com/MarcoLavoro/workflow-audit "$HOME/.claude/skills/workflow-audit"
 ```
 
-Poi apri una sessione nuova di Claude Code. Per averla in un solo progetto, usa `.claude/skills/` dentro il progetto al posto di `$HOME/.claude/skills/`.
+Then open a new Claude Code session. To have it in one project only, use `.claude/skills/` inside the project instead of `$HOME/.claude/skills/`.
 
-Per aggiornarla: `git -C "$HOME/.claude/skills/workflow-audit" pull`. Il nome della cartella deve restare `workflow-audit`.
+To update it: `git -C "$HOME/.claude/skills/workflow-audit" pull`. The folder must keep the name `workflow-audit`.
 
-## Come si usa
+> [!NOTE]
+> The skill's own texts are in Italian. The `/workflow-audit` command works whatever language you write in; the English phrases below have not been tested.
 
-Scrivi `/workflow-audit`, oppure:
+## How to use it
 
-- «fai una retro»
-- «consumo troppi token»
-- «ho troppe skill»
-- «quali file rileggo di continuo?»
+Type `/workflow-audit`, or:
 
-Per una risposta veloce bastano i numeri. Se chiedi cosa cambiare, Claude scrive il referto completo.
+- "do a retro on how I work"
+- "I'm using too many tokens"
+- "I have too many skills"
+- "which files do I keep re-reading?"
 
-Lo script funziona anche da solo:
+For a quick answer the numbers are enough. If you ask what to change, Claude writes the full report.
+
+The script also works on its own:
 
 ```bash
-# elenca i progetti
+# list the projects
 python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py"
 
-# misura un progetto
-python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py" <progetto>
+# measure one project
+python "$HOME/.claude/skills/workflow-audit/scripts/workflow_audit.py" <project>
 ```
 
-## Cosa c'è dentro
+## What's inside
 
-| File | A cosa serve |
+| File | What it's for |
 |---|---|
-| [`SKILL.md`](SKILL.md) | La procedura |
-| [`scripts/workflow_audit.py`](scripts/workflow_audit.py) | Misura e scrive i numeri |
-| [`references/rubric.md`](references/rubric.md) | Dal numero alla soglia, dalla soglia all'intervento |
-| [`assets/report_template.md`](assets/report_template.md) | Il modello del referto |
+| [`SKILL.md`](SKILL.md) | The procedure |
+| [`scripts/workflow_audit.py`](scripts/workflow_audit.py) | Measures and writes the numbers |
+| [`references/rubric.md`](references/rubric.md) | From number to threshold, from threshold to action |
+| [`assets/report_template.md`](assets/report_template.md) | The report template |
 
-## Requisiti e limiti
+## Requirements and limits
 
-- Python 3, solo libreria standard. Lo script lavora sul tuo computer e non invia nulla in rete.
-- Serve almeno una decina di sessioni. Claude Code cancella quelle più vecchie di 30 giorni, se non cambi l'impostazione.
-- Il formato delle sessioni è interno a Claude Code e può cambiare. Lo script è stato provato sulla versione 2.1.358: se non riconosce il formato si ferma, invece di dare numeri sbagliati.
-- I pesi sono stime (caratteri ÷ 4) e le soglie vengono da un solo progetto dell'autore.
-- Provata su Windows, non ancora su macOS e Linux.
+- Python 3, standard library only. The script runs on your computer and sends nothing over the network.
+- The script's output and the report template are in Italian.
+- You need at least ten sessions or so. Claude Code deletes the ones older than 30 days, unless you change the setting.
+- The session format is internal to Claude Code and may change. The script was tested on version 2.1.358: if it doesn't recognize the format it stops, instead of giving wrong numbers.
+- Weights are estimates (characters ÷ 4) and the thresholds come from a single project of the author's.
+- Tested on Windows, not yet on macOS or Linux.
 
-## Le altre skill
+## The other skills
 
-| Skill | Cosa fa |
+| Skill | What it does |
 |---|---|
-| [`cleanup-discipline`](https://github.com/MarcoLavoro/cleanup-discipline) | Pulizia di fine lavoro e controllo dei segreti nei commit |
-| [`precision`](https://github.com/MarcoLavoro/precision) | Una fonte per ogni dato, niente «funziona» senza averlo eseguito |
-| [`project-mapper`](https://github.com/MarcoLavoro/project-mapper) | Usa e aggiorna la mappa di un progetto |
-| [`project-mapper-setup`](https://github.com/MarcoLavoro/project-mapper-setup) | Crea la mappa di un progetto |
-| [`unity-project-mapper`](https://github.com/MarcoLavoro/unity-project-mapper) | Usa e aggiorna la mappa di un progetto Unity |
-| [`unity-project-mapper-setup`](https://github.com/MarcoLavoro/unity-project-mapper-setup) | Crea la mappa di un progetto Unity |
-| [`doc-distiller`](https://github.com/MarcoLavoro/doc-distiller) | Da PDF, Word, Excel e immagini a specifiche con le fonti |
-| [`workflow-principles`](https://github.com/MarcoLavoro/workflow-principles) | Dodici regole per impostare il lavoro |
+| [`cleanup-discipline`](https://github.com/MarcoLavoro/cleanup-discipline) | End-of-task cleanup and a secret check on commits |
+| [`precision`](https://github.com/MarcoLavoro/precision) | A source for every fact, no "it works" without running it |
+| [`project-mapper`](https://github.com/MarcoLavoro/project-mapper) | Uses and updates the map of a project |
+| [`project-mapper-setup`](https://github.com/MarcoLavoro/project-mapper-setup) | Creates the map of a project |
+| [`unity-project-mapper`](https://github.com/MarcoLavoro/unity-project-mapper) | Uses and updates the map of a Unity project |
+| [`unity-project-mapper-setup`](https://github.com/MarcoLavoro/unity-project-mapper-setup) | Creates the map of a Unity project |
+| [`doc-distiller`](https://github.com/MarcoLavoro/doc-distiller) | From PDF, Word, Excel and images to specs with their sources |
+| [`workflow-principles`](https://github.com/MarcoLavoro/workflow-principles) | Twelve rules for setting up your work |
 
-## Licenza
+## License
 
-Copyright (c) 2026 MarcoLavoro. [PolyForm Strict 1.0.0](LICENSE.md): puoi usare la skill per scopi non commerciali. Non puoi ridistribuirla, modificarla né crearne opere derivate.
+Copyright (c) 2026 MarcoLavoro. [PolyForm Strict 1.0.0](LICENSE.md): you may use the skill for noncommercial purposes. You may not redistribute it, modify it or create derivative works.

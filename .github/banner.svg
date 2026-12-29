@@ -1,19 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 340" width="1280" height="340" role="img">
-<title>workflow-audit: Dove finiscono i token, misurato e non indovinato.</title>
+<title>workflow-audit: Where the tokens go, measured, not guessed.</title>
 <rect width="1280" height="340" rx="18" fill="#14171f"/>
 <rect x="800" y="40" width="432" height="260" rx="14" fill="#1c212c" stroke="#323a4a" stroke-width="2" />
-<text x="64" y="92" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#ab9bf5" text-anchor="start">Skill per Claude Code</text>
+<text x="64" y="92" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="20" font-weight="600" fill="#ab9bf5" text-anchor="start">A skill for Claude Code</text>
 <text x="62" y="168" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="60" font-weight="700" fill="#f2f0ea" text-anchor="start">workflow-audit</text>
-<text x="64" y="222" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="400" fill="#a3abba" text-anchor="start">Dove finiscono i token,</text>
-<text x="64" y="258" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="400" fill="#a3abba" text-anchor="start">misurato e non indovinato.</text>
+<text x="64" y="222" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="400" fill="#a3abba" text-anchor="start">Where the tokens go,</text>
+<text x="64" y="258" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif" font-size="27" font-weight="400" fill="#a3abba" text-anchor="start">measured, not guessed.</text>
 <text x="916" y="92" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#f2f0ea" text-anchor="end">skill</text>
 <rect x="934" y="72" width="230" height="28" rx="4" fill="#ab9bf5" stroke="none" stroke-width="2" />
-<text x="916" y="135" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#a3abba" text-anchor="end">riletti</text>
+<text x="916" y="135" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#a3abba" text-anchor="end">re-read</text>
 <rect x="934" y="115" width="150" height="28" rx="4" fill="#323a4a" stroke="none" stroke-width="2" />
-<text x="916" y="178" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#a3abba" text-anchor="end">regole</text>
+<text x="916" y="178" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#a3abba" text-anchor="end">rules</text>
 <rect x="934" y="158" width="104" height="28" rx="4" fill="#323a4a" stroke="none" stroke-width="2" />
 <text x="916" y="221" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#a3abba" text-anchor="end">MCP</text>
 <rect x="934" y="201" width="62" height="28" rx="4" fill="#323a4a" stroke="none" stroke-width="2" />
-<text x="916" y="264" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#a3abba" text-anchor="end">memoria</text>
+<text x="916" y="264" font-family="Consolas, 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace" font-size="18" font-weight="400" fill="#a3abba" text-anchor="end">memory</text>
 <rect x="934" y="244" width="24" height="28" rx="4" fill="#323a4a" stroke="none" stroke-width="2" />
 </svg>
